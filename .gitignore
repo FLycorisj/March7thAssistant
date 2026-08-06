@@ -182,8 +182,8 @@ pyrightconfig.json
 /test.py
 
 # March7thAssistant
-# 公开 fork 不入库用户配置；本地保留 config.yaml，Cloud Agent 用 Secrets/环境挂载。
-/*config.yaml
+# main 分支忽略 config.yaml；cloud-agent 分支跟踪用户配置（见 AGENTS.md）。
+# /*config.yaml  # tracked on cloud-agent
 /config
 /warp.json
 /logs
