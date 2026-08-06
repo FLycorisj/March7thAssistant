@@ -13,6 +13,69 @@ mode="${1:-auto}"  # auto | daily | weekly | currencywars | divergent
 mkdir -p logs
 stamp="$(date '+%Y-%m-%d_%H%M%S')"
 
+# Fail fast when Chrome profile has no real miHoYo session (QR login is not viable on headless Cloud Agents).
+require_logged_in_user_profile() {
+  uv run python - <<'PY'
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+candidates = [
+    Path("3rdparty/WebBrowser/UserProfile/Integrated/Default/Network/Cookies"),
+    Path("3rdparty/WebBrowser/UserProfile/Integrated/Default/Cookies"),
+]
+# Session-bearing cookie names seen after a successful 米哈游账号登录.
+session_names = {
+    "cookie_token",
+    "cookie_token_v2",
+    "account_id",
+    "account_id_v2",
+    "ltoken",
+    "ltoken_v2",
+    "ltuid",
+    "ltuid_v2",
+    "login_ticket",
+    "stoken",
+    "stuid",
+}
+
+cookie_db = next((p for p in candidates if p.is_file()), None)
+if cookie_db is None:
+    print(
+        "ERROR: missing Chrome UserProfile cookies under "
+        "3rdparty/WebBrowser/UserProfile/Integrated/Default/. "
+        "Restore a logged-in profile into the Cloud Environment snapshot "
+        "(do not commit it to git), then re-run.",
+        file=sys.stderr,
+    )
+    raise SystemExit(3)
+
+try:
+    con = sqlite3.connect(f"file:{cookie_db}?mode=ro", uri=True)
+    rows = con.execute(
+        "SELECT name FROM cookies WHERE host_key LIKE '%mihoyo%' OR host_key LIKE '%hoyoverse%'"
+    ).fetchall()
+except Exception as exc:
+    print(f"ERROR: cannot read UserProfile cookies ({cookie_db}): {exc}", file=sys.stderr)
+    raise SystemExit(3)
+
+names = {r[0] for r in rows}
+if not (names & session_names):
+    print(
+        "ERROR: UserProfile has no miHoYo login session cookies "
+        f"(found only: {sorted(names) or 'none'}). "
+        "Cloud Agent cannot complete QR login unattended. "
+        "Copy a logged-in 3rdparty/WebBrowser/UserProfile/Integrated into the "
+        "environment snapshot / mount, then re-run.",
+        file=sys.stderr,
+    )
+    raise SystemExit(3)
+
+print(f"UserProfile login OK ({cookie_db})")
+PY
+}
+
 cleanup_browser() {
   pkill -f 'chromedriver|Google Chrome for Testing|main.py' 2>/dev/null || true
   rm -f 3rdparty/WebBrowser/UserProfile/Integrated/Singleton{Lock,Cookie,Socket} 2>/dev/null || true
@@ -62,6 +125,15 @@ PY
 }
 
 ec=0
+case "$mode" in
+  daily|currencywars|divergent|weekly|auto)
+    if ! require_logged_in_user_profile; then
+      echo "cloud_agent_run aborted: logged-in UserProfile required (mode=${mode})" | tee -a logs/routine_run.log
+      exit 3
+    fi
+    ;;
+esac
+
 case "$mode" in
   daily)
     run_task routine "logs/routine_run.log" || ec=$?
