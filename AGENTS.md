@@ -2,7 +2,33 @@
 
 你是 **Cursor Cloud Agent**，由 **Cursor Automation** 定时触发。职责是在完善的云端虚拟环境中启动本项目（三月七小助手 / March7thAssistant），执行并监视 **日常** 与 **周常** 任务，失败时读日志、修代码/配置后重试，直到任务完成或明确阻塞需人工介入。
 
-上游：`moesnow/March7thAssistant`（本仓为公开 fork，可用 GitHub **Sync fork** 一键同步）。含云游戏稳定性修复与 Cloud Agent 文档；**不要**把个人 `config.yaml` / UserProfile 提交进公开仓或回推上游。
+上游：`moesnow/March7thAssistant`（本仓为公开 fork，可用 GitHub **Sync fork** 一键同步）。含云游戏稳定性修复与 Cloud Agent 文档。
+
+---
+
+## 分支与作用（必读）
+
+| 分支 | 作用 | Automation / 日常周常 |
+|------|------|------------------------|
+| `main` | 跟踪上游、合入通用代码修复；**不含**个人 `config.yaml`，便于 Sync fork | 不要在此分支直接跑日常/周常（缺少用户配置） |
+| `cloud-agent` | 运行分支：基于 `main`，**入库**本机 `config.yaml`（云游戏开关、副本/周常偏好、时间戳等） | **定时任务必须 checkout / 指向此分支** |
+
+约定：
+
+1. Cursor Automation、Cloud Agent Environment 的默认分支设为 **`cloud-agent`**。
+2. 跑日常/周常前确认当前分支是 `cloud-agent`，且根目录存在 `config.yaml`。
+3. 从上游同步时：先在 `main` 上 Sync / `merge upstream/main`，再把 `main` merge 进 `cloud-agent`，保留 `config.yaml` 冲突时以运行分支配置为准（时间戳、体力计划等）。
+4. 通用 bugfix 尽量先提交到 `main`（或经 `main` 再合并到 `cloud-agent`），避免只在运行分支堆积无法回推的改动。
+5. `3rdparty/WebBrowser/UserProfile`（登录 Cookie）仍不入库；用环境快照 / Secrets 挂载。
+
+本地切换示例：
+
+```bash
+git fetch origin
+git checkout cloud-agent
+git merge origin/main   # 同步代码后跑任务
+./scripts/cloud_agent_run.sh auto
+```
 
 ---
 
@@ -34,7 +60,7 @@
    export MARCH7TH_AFTER_FINISH=Exit
    export TZ=Asia/Shanghai
    ```
-4. 配置文件：本地 `config.yaml`（gitignore，不进公开 fork）。Cloud Agent 需通过 Cursor Secrets / 环境快照 / 私有挂载提供同名文件。可用环境变量覆盖，见 `module/config/config.py`。
+4. 配置文件：在 **`cloud-agent` 分支** 根目录的 `config.yaml`。`main` 上无此文件。可用环境变量覆盖，见 `module/config/config.py`。
 5. **浏览器登录态**：`3rdparty/WebBrowser/UserProfile` **不入库**。若未登录，日志会出现二维码/登录超时。把已登录的 UserProfile 放进环境快照或 Secrets/挂载后再跑。
 6. 云游戏兼容模式：`assets/config/initial_local_storage.json` 中 `compatibleModeSwitch: true`。遇「加载失败」点「立即切换」。
 7. 日志：
@@ -54,11 +80,12 @@
 
 ### Automation 提示词（可直接用作定时任务指令）
 
-1. 读本 `AGENTS.md` 与 `config.yaml` 关键开关/时间戳。
-2. 按日/周决定跑 `daily` / `weekly` / 两者。
-3. 用 `scripts/cloud_agent_run.sh` 启动；每 30–60s 看日志，不要干等无输出超过 ~6 分钟（战斗除外）。
-4. 失败则按下方「已知故障」修代码或配置，提交到当前分支，再重试同一任务。
-5. 成功后在回复中摘要：任务、积分、关键日志行、改动的文件。
+1. 确认当前分支为 **`cloud-agent`**（有 `config.yaml`）；否则先 `git checkout cloud-agent`。
+2. 读本 `AGENTS.md` 与 `config.yaml` 关键开关/时间戳。
+3. 按日/周决定跑 `daily` / `weekly` / 两者。
+4. 用 `scripts/cloud_agent_run.sh` 启动；每 30–60s 看日志，不要干等无输出超过 ~6 分钟（战斗除外）。
+5. 失败则按下方「已知故障」修代码或配置：通用修复尽量同步回 `main`；配置-only 可只提交 `cloud-agent`。然后重试同一任务。
+6. 成功后在回复中摘要：分支、任务、积分、关键日志行、改动的文件。
 
 ### 日常 `routine`
 
@@ -101,7 +128,7 @@
 - 只改与云游戏日常/周常稳定性相关的最小补丁；保持与上游可合并的结构。
 - 修完后重跑失败的那一个子任务，不要无故全量重跑。
 - 不要提交：`logs/`、`3rdparty/WebBrowser/`（含 UserProfile）、`.venv/`、`.DS_Store`、截图里的账号二维码。
-- `config.yaml` 与通知 token 只放本地或 Cursor Secrets，不要提交到公开 fork。
+- `config.yaml` 只维护在 **`cloud-agent`**；通知类 token 若非空，优先改放到 Cursor Secrets。不要把配置提交到 `main`，也不要回推上游。
 
 ---
 
