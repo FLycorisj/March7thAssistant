@@ -25,6 +25,11 @@ class Tasks:
 
     def start(self):
         if self.detect():
+            # 云游戏下滚轮 CDP 易卡死，跳过翻页二次识别，用当前可见任务即可
+            from module.config import cfg
+            if cfg.cloud_game_enable:
+                log.info("云游戏模式：跳过每日实训列表滚动，仅识别当前可见任务")
+                return
             self.scroll()
             self.detect()
 

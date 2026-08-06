@@ -117,6 +117,47 @@ class Screen(metaclass=SingletonMeta):
         处理自动重试逻辑，包括按ESC键和处理特定的异常情况。
         """
         self._warn_overlay_monitor_text_if_needed()
+        # 云游戏加载失败弹窗：开启兼容模式
+        if auto.find_element(("加载失败", "兼容模式"), "text", take_screenshot=False, include=True):
+            if auto.click_element("立即切换", "text", take_screenshot=False, include=True):
+                self.logger.warning("检测到云游戏加载失败弹窗，已点击立即切换（兼容模式）")
+                time.sleep(15)
+                return
+        # 云游戏空闲断连 / 连接中断
+        if auto.find_element(("长时间未操作", "连接中断"), "text", take_screenshot=False, include=True):
+            if auto.click_element("尝试重连", "text", take_screenshot=False, include=True):
+                self.logger.warning("检测到云游戏连接中断，已点击尝试重连")
+                time.sleep(20)
+                return
+            auto.click_element("退出游戏", "text", take_screenshot=False, include=True)
+            self.logger.error("检测到云游戏连接中断，已点击退出游戏")
+            raise RuntimeError("云游戏连接中断")
+        # 卡在差分宇宙局内界面时：选站界面先选一张再确认；其它界面尝试暂离
+        if auto.find_element(
+            ("选择下一站", "选择一张站点卡"),
+            "text",
+            take_screenshot=False,
+            include=True,
+        ):
+            self.logger.warning("检测到选择下一站界面，先选择站点以便恢复")
+            # 点中间站点卡后确认
+            auto.click_element((835 / 1920, 432 / 1080, 251 / 1920, 405 / 1080), "crop")
+            time.sleep(0.6)
+            auto.click_element(("确定", "确认"), "text", take_screenshot=True, include=True)
+            time.sleep(2)
+            return
+        if auto.find_element(
+            ("选择祝福", "欢愉假面", "选择方程", "选择奇物", "愿力满盈", "事件"),
+            "text",
+            take_screenshot=False,
+            include=True,
+        ):
+            self.logger.warning("检测到差分宇宙局内界面，尝试暂离以恢复导航")
+            auto.press_key("esc")
+            time.sleep(1.5)
+            if auto.click_element("暂离", "text", take_screenshot=True, include=True):
+                time.sleep(3)
+                return
         if auto.click_element("稍后再看", "text", take_screenshot=False):
             self.logger.info("检测到开拓任务前情提要弹窗，已点击稍后再看")
         else:

@@ -1660,11 +1660,12 @@ class CloudGameController(GameControllerBase):
         cloud["value"]["RPGCloudSave"] = json.dumps(save)
         ls["cg_hkrpg_cn_cloudData"] = json.dumps(cloud)
 
-        # # 开启兼容模式
-        # app_settings = json.loads(ls.get("clgm_web_app_settings_hkrpg_cn", "{}"))
-        # app_settings["compatibleModeSwitch"] = True
-        # ls["clgm_web_app_settings_hkrpg_cn"] = json.dumps(app_settings)
-        # self.log_debug("设置兼容模式为开启")
+        # 开启兼容模式（ForceH264），避免云游戏 HEVC/高 profile 解码失败弹窗
+        app_settings = json.loads(ls.get("clgm_web_app_settings_hkrpg_cn", "{}") or "{}")
+        if not app_settings.get("compatibleModeSwitch"):
+            app_settings["compatibleModeSwitch"] = True
+            ls["clgm_web_app_settings_hkrpg_cn"] = json.dumps(app_settings, ensure_ascii=False)
+            self.log_info("已开启云游戏兼容模式（ForceH264）")
 
         for k, v in ls.items():
             self.driver.execute_script(f"localStorage.setItem('{k}', arguments[0]);", v)

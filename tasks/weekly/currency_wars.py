@@ -469,6 +469,15 @@ class CurrencyWars:
                 log.error("货币战争主循环超时（120分钟），强制退出")
                 return False
 
+            # 云游戏空闲断连
+            if auto.find_element(("长时间未操作", "连接中断"), "text", max_retries=1, include=True, threshold=0.75):
+                if auto.click_element("尝试重连", "text", max_retries=2, include=True):
+                    log.warning("检测到云游戏连接中断，已点击尝试重连")
+                    time.sleep(20)
+                    continue
+                log.error("检测到云游戏连接中断且无法重连")
+                raise RuntimeError("云游戏连接中断")
+
             try:
                 self.check_main_screen()
             except Exception as e:

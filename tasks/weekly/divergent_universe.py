@@ -176,6 +176,12 @@ class DivergentUniverse:
         log.info("开始「差分宇宙」")
         screen.change_to("divergent_mode_select")
 
+        # 优先继续未完成对局，避免每次重开都把进度结算掉
+        if auto.click_element("继续进度", "text", crop=(39 / 1920, 215 / 1080, 748 / 1920, 597 / 1080)):
+            log.info("检测到未完成对局，继续进度")
+            time.sleep(2)
+            return True
+
         if auto.click_element("结束并结算", "text", crop=(39 / 1920, 215 / 1080, 748 / 1920, 597 / 1080)):
             log.warning("检测到未结算的对局，放弃并结算中")
             if auto.click_element("./assets/images/zh_CN/base/confirm.png", "image", 0.9, max_retries=10):
@@ -255,6 +261,18 @@ class DivergentUniverse:
                         auto.press_key("esc")
             time.sleep(1.0)
 
+    def check_cloud_disconnect(self) -> bool:
+        """检测云游戏断连弹窗；优先重连，失败则抛错结束本局。"""
+        if not auto.find_element(("长时间未操作", "连接中断", "游戏连接中断"), "text", max_retries=1, include=True, threshold=0.75):
+            return False
+        if auto.click_element("尝试重连", "text", max_retries=2, include=True):
+            log.warning("检测到云游戏连接中断，已点击尝试重连，等待恢复")
+            time.sleep(25)
+            return True
+        auto.click_element("退出游戏", "text", max_retries=1, include=True)
+        log.error("检测到云游戏连接中断且无法重连")
+        raise RuntimeError("云游戏连接中断")
+
     def loop(self) -> bool:
         """
         差分宇宙任务主循环
@@ -276,7 +294,8 @@ class DivergentUniverse:
                 return False
 
             if (
-                self.check_stage()
+                self.check_cloud_disconnect()
+                or self.check_stage()
                 or self.check_title()
                 or self.check_auto_battle()
                 or self.check_click_close()
@@ -742,9 +761,12 @@ class DivergentUniverse:
                 time.sleep(0.5)
                 if not auto.find_element("./assets/images/screen/divergent_universe/stage.png", "image", 0.9, crop=(33 / 1920, 52 / 1080, 68 / 1920, 60 / 1080)):
                     break
-            for _ in range(100):
+            for _ in range(40):
+                # 已回到探索地图则停止处理战后 UI，避免祝福 OCR 误判死循环
+                if auto.find_element("./assets/images/screen/divergent_universe/stage.png", "image", 0.9, crop=(33 / 1920, 52 / 1080, 68 / 1920, 60 / 1080)):
+                    break
                 if self.check_click_close() or self.check_title():
-                    time.sleep(2)
+                    time.sleep(1)
                 else:
                     break
 
@@ -757,9 +779,11 @@ class DivergentUniverse:
                     time.sleep(0.5)
                     if not auto.find_element("./assets/images/screen/divergent_universe/stage.png", "image", 0.9, crop=(33 / 1920, 52 / 1080, 68 / 1920, 60 / 1080)):
                         break
-                for _ in range(100):
+                for _ in range(40):
+                    if auto.find_element("./assets/images/screen/divergent_universe/stage.png", "image", 0.9, crop=(33 / 1920, 52 / 1080, 68 / 1920, 60 / 1080)):
+                        break
                     if self.check_click_close() or self.check_title():
-                        time.sleep(2)
+                        time.sleep(1)
                     else:
                         break
                 if auto.find_element("./assets/images/screen/divergent_universe/stage.png", "image", 0.9, crop=(33 / 1920, 52 / 1080, 68 / 1920, 60 / 1080)):
@@ -1204,8 +1228,12 @@ class DivergentUniverse:
             has_choose = True
 
         time.sleep(1)
-        auto.click_element('确认', 'text', None, 10, crop=(1644 / 1920, 934 / 1080, 88 / 1920, 48 / 1080), include=True)
-        time.sleep(2)
+        # 确认区 OCR 容易失败；扩大搜索，失败则直接点确认按钮坐标，避免 ESC 误开暂离菜单
+        confirm_crop = (1500 / 1920, 880 / 1080, 380 / 1920, 160 / 1080)
+        if not auto.click_element(("确认", "确定"), "text", None, 3, crop=confirm_crop, include=True):
+            log.warning("祝福确认文字未识别，点击确认按钮区域")
+            auto.click_element((1640 / 1920, 930 / 1080, 100 / 1920, 60 / 1080), "crop")
+        time.sleep(1)
 
     def process_relic_selection(self):
         """
@@ -1460,6 +1488,14 @@ class DivergentUniverse:
         """
         检查并点击 “终止战斗并结算” 和 “返回主界面” 的按钮
         """
+        # ESC 误开的暂离菜单：点关闭继续对局，不要点结束结算
+        if auto.find_element("暂离", "text", max_retries=1, include=True, crop=(1238 / 1920, 859 / 1080, 280 / 1920, 165 / 1080)) \
+                and auto.find_element("结束并结算", "text", max_retries=1, include=True, crop=(1500 / 1920, 859 / 1080, 300 / 1920, 165 / 1080)):
+            log.info("检测到暂离菜单，关闭以继续对局")
+            auto.press_key("esc")
+            time.sleep(1)
+            return True
+
         if result := auto.find_element(("终止战斗并结算", "返回主界面", "确认结算"), 'text', None, crop=(573 / 1920, 947 / 1080, 792 / 1920, 85 / 1080), include=True):
 
             if auto.matched_text == "终止战斗并结算":

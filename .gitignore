@@ -182,6 +182,7 @@ pyrightconfig.json
 /test.py
 
 # March7thAssistant
+# 公开 fork 不入库用户配置；本地保留 config.yaml，Cloud Agent 用 Secrets/环境挂载。
 /*config.yaml
 /config
 /warp.json
@@ -191,6 +192,9 @@ pyrightconfig.json
 /temp
 /settings/*
 March7th*.exe
+.DS_Store
+**/.DS_Store
+debug/
 
 # Libraries
 /libraries

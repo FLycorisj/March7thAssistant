@@ -149,18 +149,22 @@ class CdpInput(InputBase):
         """
         count 次数，一次大概 10 像素
         direction -1 为向下滚，1 为向上滚
+
+        云游戏里 Input.dispatchMouseEvent(mouseWheel) 会偶发卡死浏览器/chromedriver，
+        这里改为拖拽模拟滚动，不再发送 mouseWheel。
         """
-        deltaY = -10 * direction / abs(direction)
+        direction = -1 if direction < 0 else 1
+        steps = max(1, min(8, (abs(int(count)) + 9) // 10))
+        # direction=-1 向下滚：内容上移，对应手指上拖（y 减小）
+        drag_dy = 100 * steps * direction
         try:
-            for i in range(count):
-                self.cloud_game.execute_cdp_cmd("Input.dispatchMouseEvent", {
-                    "type": "mouseWheel",
-                    "x": self.last_x, "y": self.last_y,
-                    "deltaX": 0,
-                    "deltaY": deltaY,
-                    "pointerType": "mouse"
-                })
-            self.logger.debug(f"滚轮滚动 count={count} direction={direction}")
+            x, y = self.last_x, self.last_y
+            self.mouse_down(x, y)
+            self.mouse_move(x, y + drag_dy)
+            self.mouse_up()
+            if pause:
+                time.sleep(0.1)
+            self.logger.debug(f"拖拽模拟滚轮 count={count} steps={steps} dy={drag_dy}")
         except Exception as e:
             self.logger.error(f"鼠标滚轮出错：{e}")
 
@@ -263,12 +267,15 @@ class CdpInput(InputBase):
             self.logger.error(f"按键出错：{e}")
 
     def press_mouse(self, wait_time=0.2):
+        # 云游戏中世界交互/攻击应点在画面中央；last_x/y 常停在上次 UI 点击处导致无法进战
+        x, y = 960, 540
         try:
+            self.mouse_move(x, y)
             self.cloud_game.execute_cdp_cmd("Input.dispatchMouseEvent", {
                 "type": "mousePressed",
                 "button": "left",
                 "buttons": 1,
-                "x": self.last_x, "y": self.last_y,
+                "x": x, "y": y,
                 "clickCount": 1,
                 "pointerType": "mouse"
             })
@@ -277,11 +284,11 @@ class CdpInput(InputBase):
                 "type": "mouseReleased",
                 "button": "left",
                 "buttons": 1,
-                "x": self.last_x, "y": self.last_y,
+                "x": x, "y": y,
                 "clickCount": 1,
                 "pointerType": "mouse"
             })
-            self.logger.debug(f"按下鼠标左键 ({self.last_x}, {self.last_y})")
+            self.logger.debug(f"按下鼠标左键 ({x}, {y})")
         except Exception as e:
             self.logger.error(f"按下鼠标左键出错：{e}")
 
