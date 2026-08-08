@@ -61,7 +61,7 @@ git merge origin/main   # 同步代码后跑任务
    export TZ=Asia/Shanghai
    ```
 4. 配置文件：在 **`cloud-agent` 分支** 根目录的 `config.yaml`。`main` 上无此文件。可用环境变量覆盖，见 `module/config/config.py`。
-5. **浏览器登录态**：`3rdparty/WebBrowser/UserProfile` **不入库**。若未登录，日志会出现二维码/登录超时。把已登录的 UserProfile 放进环境快照或 Secrets/挂载后再跑。
+5. **浏览器登录态**：`3rdparty/WebBrowser/UserProfile` **不入库**。若未登录，日志会出现二维码/登录超时。把已登录的 UserProfile 放进环境快照或 Secrets/挂载后再跑。`scripts/cloud_agent_run.sh` 会预检 Cookie（需含 `cookie_token` / `ltoken` / `account_id` 等会话字段），无登录态时直接 exit 3，避免无头环境空等扫码。
 6. 云游戏兼容模式：`assets/config/initial_local_storage.json` 中 `compatibleModeSwitch: true`。遇「加载失败」点「立即切换」。
 7. 日志：
    - 日常：`logs/routine_run.log`、`logs/YYYY-MM-DD.log`
