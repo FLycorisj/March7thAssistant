@@ -60,7 +60,7 @@ cloud_game_enable: true  # 是否启动云游戏
 cloud_game_fullscreen_enable: false # 云崩铁是否全屏运行
 cloud_game_use_paid_time: false # 是否使用付费时长
 cloud_game_max_queue_time: 60 # 最大排队等待时间（分钟）
-cloud_game_login_timeout: 60 # 等待登录的超时时间（分钟），超时后终止运行
+cloud_game_login_timeout: 10 # Cloud Agent：登录超时（分钟）。无会话时由 cloud_agent_run.sh 预检快速失败；有会话偶发掉登录时给扫码留窗口。
 # cloud_game_video_quality: '0' # 云崩铁画质 '0'(超高清)，'1'（高清）, '2'（标清）, '3'（低清）
 # cloud_game_smooth_first_enable: False # 是否流畅优先
 # cloud_game_status_bar_enable: False # 是否显示网速
@@ -89,6 +89,7 @@ browser_mirror_urls:
 # 体力计划列表，每项包含副本类型、副本名称和剩余次数，例如：[["拟造花萼（金）", "回忆之蕾", 10], ["侵蚀隧洞", "睿治之径", 5]]
 power_enable: true # 是否启用清体力总开关。false 时完整运行和“日常”中的历战余响与清体力都会跳过，但单独执行“清体力”任务不受影响。
 power_plan: []
+power_plan_keep: false # 是否在执行后保留整份体力计划。true 保留，false 按剩余次数更新并删除已完成计划。
 instance_type: 拟造花萼（金） # 设置副本类型，可选值：拟造花萼（金）、拟造花萼（赤）、凝滞虚影、侵蚀隧洞、饰品提取。
 calyx_golden_preference: Jarilo-VI # 设置拟造花萼（金）偏好地区，可选值："雅利洛-VI"（Jarilo-VI）、仙舟「罗浮」（XianzhouLuofu）、匹诺康尼（Penacony）。
 instance_names:
