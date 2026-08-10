@@ -13,6 +13,61 @@ mode="${1:-auto}"  # auto | daily | weekly | currencywars | divergent
 mkdir -p logs
 stamp="$(date '+%Y-%m-%d_%H%M%S')"
 
+# Fail fast when Cloud Environment has no logged-in miHoYo session (UserProfile is gitignored).
+preflight_login() {
+  uv run python - <<'PY'
+import sqlite3
+import sys
+from pathlib import Path
+
+profile = Path("3rdparty/WebBrowser/UserProfile/Integrated")
+cookies_db = profile / "Default" / "Network" / "Cookies"
+if not cookies_db.is_file():
+    cookies_db = profile / "Default" / "Cookies"
+session_names = {
+    "cookie_token",
+    "cookie_token_v2",
+    "account_id",
+    "account_id_v2",
+    "ltoken",
+    "ltoken_v2",
+    "ltuid",
+    "ltuid_v2",
+    "login_ticket",
+    "stoken",
+}
+if not cookies_db.is_file():
+    print(
+        "PREFLIGHT FAIL: missing logged-in Chrome profile "
+        f"(no Cookies DB under {profile}). "
+        "Restore 3rdparty/WebBrowser/UserProfile/Integrated into the Cloud Environment snapshot, then re-run.",
+        file=sys.stderr,
+    )
+    raise SystemExit(3)
+try:
+    con = sqlite3.connect(f"file:{cookies_db}?mode=ro", uri=True)
+    rows = con.execute("SELECT name, host_key FROM cookies").fetchall()
+    con.close()
+except Exception as e:
+    print(f"PREFLIGHT FAIL: cannot read Cookies DB ({e})", file=sys.stderr)
+    raise SystemExit(3)
+hit = [
+    (name, host)
+    for name, host in rows
+    if name in session_names and ("mihoyo" in (host or "") or "hoyoverse" in (host or ""))
+]
+if not hit:
+    print(
+        "PREFLIGHT FAIL: Chrome profile has no miHoYo/HoYoverse session cookie "
+        f"(checked {cookies_db}). Device fingerprint cookies alone are not enough. "
+        "Log in once (non-headless or restore snapshot), then re-run.",
+        file=sys.stderr,
+    )
+    raise SystemExit(3)
+print(f"PREFLIGHT OK: found {len(hit)} session cookie(s) in {cookies_db}")
+PY
+}
+
 cleanup_browser() {
   pkill -f 'chromedriver|Google Chrome for Testing|main.py' 2>/dev/null || true
   rm -f 3rdparty/WebBrowser/UserProfile/Integrated/Singleton{Lock,Cookie,Socket} 2>/dev/null || true
@@ -60,6 +115,11 @@ else:
     print("no")
 PY
 }
+
+if ! preflight_login; then
+  echo "cloud_agent_run aborted mode=${mode} stamp=${stamp} exit=3 (login preflight)"
+  exit 3
+fi
 
 ec=0
 case "$mode" in
